@@ -1,0 +1,89 @@
+version: '3.8'
+
+# Backend-only configuration
+# Use when frontend is hosted on Cloudflare Pages
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: auth-mysql
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-auth_db}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_USER: ${DB_USER:-auth_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-apppassword}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - auth-network
+
+  php:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: auth-php
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-auth_db}
+      DB_USER: ${DB_USER:-auth_user}
+      DB_PASSWORD: ${DB_PASSWORD:-apppassword}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRY: ${JWT_EXPIRY:-900}
+      REFRESH_TOKEN_EXPIRY: ${REFRESH_TOKEN_EXPIRY:-604800}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://your-app.pages.dev}
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - auth-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: auth-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/nginx/nginx-api.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/public:/var/www/html/public:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    depends_on:
+      - php
+    restart: unless-stopped
+    networks:
+      - auth-network
+
+  certbot:
+    image: certbot/certbot
+    container_name: auth-certbot
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --quiet; sleep 12h & wait $${!}; done;'"
+    depends_on:
+      - nginx
+    profiles:
+      - production
+    networks:
+      - auth-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  auth-network:
+    driver: bridge

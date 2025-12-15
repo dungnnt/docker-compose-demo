@@ -1,0 +1,30 @@
+version: '3.8'
+
+# Development configuration
+# - MySQL database only
+# - Run PHP and Vue separately for hot reload
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: auth-mysql-dev
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-auth_db}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpassword}
+      MYSQL_USER: ${DB_USER:-auth_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-apppassword}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data_dev:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mysql_data_dev:
+    driver: local

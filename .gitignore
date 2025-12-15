@@ -1,0 +1,35 @@
+# Dependencies
+backend/vendor/
+frontend/node_modules/
+
+# Environment files
+.env
+*.env.local
+.env.production
+
+# Build outputs
+frontend/dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Docker data
+docker/mysql/data/
+
+# Secrets
+secrets/
+*.pem
+*.key
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Claude
+.claude/settings.local.json
